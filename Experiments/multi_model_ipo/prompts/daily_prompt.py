@@ -1,11 +1,8 @@
 import pandas as pd
 
-from ..prompt_orchestration.get_prompt_data import (
-    build_eligibility_series,
-    get_adanos_sentiment_context,
-    get_macro_news,
-)
+from ..prompt_orchestration.main_functions import get_macro_news, build_eligibility_series
 from libb.model import LIBBmodel
+import collections
 
 # -------------------------------------------------------------------
 # SYSTEM PROMPT
@@ -182,9 +179,9 @@ RULES:
 - All tickers MUST be uppercase
 
 <ORDERS_JSON>
-{
+{{
   "orders": [
-    {
+    {{
       "action": "b|s|u",
       "ticker": "XYZ",
       "shares": 0,
@@ -195,13 +192,15 @@ RULES:
       "stop_loss": 0.0|null,
       "rationale": "brief justification",
       "confidence": 0.0
-    }
+    }}
   ]
-}
+}}
 </ORDERS_JSON>
 
 If no trades:
-{ "orders": [] }
+</ORDERS_JSON>
+{{ "orders": [] }}
+<ORDERS_JSON>
 """
 
 
@@ -263,7 +262,7 @@ STRICT VALID JSON ONLY.
 NO COMMENTS. NO EXTRA TEXT.
 
 If no trades:
-{ "orders": [] }
+{{ "orders": [] }}
 </ORDERS_JSON>
 
 
@@ -298,30 +297,19 @@ STRICT RULE:
 # MAIN FUNCTION
 # -------------------------------------------------------------------
 
-def create_daily_prompt(libb: LIBBmodel):
-    today = libb.run_date
-
+def assemble_daily_prompt_skeleton():
+    
     macro_news = get_macro_news()
-    portfolio_state = libb.portfolio
-    adanos_sentiment_context = get_adanos_sentiment_context(portfolio_state["ticker"])
-    portfolio_eligibility = build_eligibility_series(portfolio_state["ticker"])
-    execution_log = libb.recent_execution_logs()
-
-    if execution_log.empty:
-        execution_log = "No recent trade logs."
 
     prompt = (
-        SYSTEM_HEADER.format(today=today)
+        SYSTEM_HEADER
         + TRADING_CADENCE
         + UNIVERSE_RULES
         + INPUT_BLOCK
-        + GIVEN_DATA.format(
-            MACRO_NEWS=macro_news,
-            ADANOS_SENTIMENT_CONTEXT=adanos_sentiment_context,
-            PORTFOLIO_STATE=portfolio_state,
-            TRADE_EXECUTION_LOG=execution_log,
-            PORTFOLIO_TICKER_ELIGIBILITY=portfolio_eligibility,
-        )
+        + GIVEN_DATA.format_map(collections.defaultdict(str, {
+            "MACRO_NEWS": macro_news,
+            "ADANOS_SENTIMENT_CONTEXT": "{ADANOS_SENTIMENT_CONTEXT}",
+        }))
         + ORDER_SPEC_FORMAT
         + "\n"
         + OUTPUT_REQUIREMENTS

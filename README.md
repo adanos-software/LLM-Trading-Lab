@@ -150,8 +150,16 @@ equities.
 
 ```bash
 export ADANOS_API_KEY="sk_live_..."
-export ADANOS_API_BASE_URL="https://api.adanos.org"
+export ADANOS_API_BASE_URL="https://api.adanos.com"
 ```
+
+The base URL override is optional. Requests use the latest seven inclusive UTC
+dates through explicit `from` and `to` parameters. Each context block covers up
+to 12 supplied tickers. Weekly skeletons include the IPO whitelist context once;
+each model's assembled prompt adds its portfolio context. Missing credentials
+disable Adanos requests. Failed requests and sources with `found: false` add no
+rows. Null metrics remain `UNKNOWN`, not neutral or zero. Polymarket volume is
+labelled `TRADES`; the other sources report `MENTIONS`.
 
 ---
 

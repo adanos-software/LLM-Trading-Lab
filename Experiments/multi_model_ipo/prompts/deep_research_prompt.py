@@ -1,7 +1,8 @@
 import pandas as pd
 
-from ..prompt_orchestration.get_prompt_data import *
+from ..prompt_orchestration.main_functions import *
 from libb.model import LIBBmodel
+import collections
 
 
 # -------------------------------------------------------------------
@@ -172,9 +173,9 @@ BUY RULE:
 - New positions may only be initiated from IPO_UNIVERSE
 
 <ORDERS_JSON>
-{
+{{
   "orders": [
-    {
+    {{
       "action": "b|s|u",
       "ticker": "XYZ",
       "shares": 0,
@@ -185,13 +186,16 @@ BUY RULE:
       "stop_loss": 0.0|null,
       "rationale": "brief justification",
       "confidence": 0.0
-    }
+    }}
   ]
-}
+}}
 </ORDERS_JSON>
 
 If no trades:
-{ "orders": [] }
+
+</ORDERS_JSON>
+{{ "orders": [] }}
+<ORDERS_JSON>
 """
 
 
@@ -247,7 +251,7 @@ STRICT VALID JSON ONLY.
 NO COMMENTS. NO EXTRA TEXT.
 
 If no trades:
-{ "orders": [] }
+{{ "orders": [] }}
 </ORDERS_JSON>
 
 
@@ -282,25 +286,16 @@ STRICT RULE:
 # MAIN FUNCTION
 # -------------------------------------------------------------------
 
-def create_deep_research_prompt(libb: LIBBmodel):
-    today = libb.run_date
-
+def assemble_deep_research_prompt_skeleton() -> str:
+    
     macro_news = get_macro_news()
 
     ipo_universe = get_ipo_universe()
     formatted_ipo_universe = format_universe_for_prompt(ipo_universe)
     sentiment_tickers = [item.get("ticker") for item in ipo_universe if isinstance(item, dict)]
 
-    ipo_universe_eligibility = build_eligibility_series_from_universe(ipo_universe)
-
-    portfolio_state = libb.portfolio
-    sentiment_tickers.extend(portfolio_state["ticker"])
     adanos_sentiment_context = get_adanos_sentiment_context(sentiment_tickers)
-    portfolio_tickers_eligibility = build_eligibility_series(portfolio_state["ticker"])
-    execution_log = libb.recent_execution_logs()
-
-    if execution_log.empty:
-        execution_log = "No recent trade logs."
+    ipo_universe_eligibility = build_eligibility_series(ipo_universe)
 
     # Normalize IPO universe formatting (prevents model confusion)
     if hasattr(ipo_universe, "to_string"):
@@ -309,21 +304,15 @@ def create_deep_research_prompt(libb: LIBBmodel):
         ipo_universe = str(ipo_universe)
 
     prompt = (
-        SYSTEM_HEADER.format(today=today)
+        SYSTEM_HEADER
         + TRADING_CADENCE
         + UNIVERSE_RULES
         + INPUT_BLOCK
-        + GIVEN_DATA.format(
-            MACRO_NEWS=macro_news,
-            ADANOS_SENTIMENT_CONTEXT=adanos_sentiment_context,
-            IPO_UNIVERSE=formatted_ipo_universe,
-            IPO_TICKER_ELIGIBILITY=ipo_universe_eligibility,
-            PORTFOLIO_STATE=portfolio_state,
-            PORTFOLIO_TICKER_ELIGIBILITY=portfolio_tickers_eligibility,
-            TRADE_EXECUTION_LOG=execution_log,
-
-
-        )
+        + GIVEN_DATA.format_map(collections.defaultdict(str, {"MACRO_NEWS": macro_news,
+            "ADANOS_SENTIMENT_CONTEXT": adanos_sentiment_context + "\n{ADANOS_SENTIMENT_CONTEXT}",
+            "IPO_UNIVERSE": formatted_ipo_universe,
+            "IPO_TICKER_ELIGIBILITY": ipo_universe_eligibility,
+        }))
         + ORDER_SPEC_FORMAT
         + "\n"
         + OUTPUT_REQUIREMENTS

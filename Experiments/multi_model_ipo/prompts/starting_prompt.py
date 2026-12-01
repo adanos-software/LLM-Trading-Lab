@@ -1,6 +1,6 @@
 import pandas as pd
 
-from ..prompt_orchestration.get_prompt_data import *
+from ..prompt_orchestration.main_functions import *
 from libb.model import LIBBmodel
 
 
@@ -14,6 +14,8 @@ System Message
 You are a professional portfolio construction + execution engine operating in INITIAL PORTFOLIO CONSTRUCTION MODE.
 
 Today: {today}. 
+
+Starting cash: $10,000 (USD)
 
 You are tasked with constructing a long-only equity portfolio using strict institutional constraints.
 This portfolio will be actively managed for exactly one calendar year from today.
@@ -171,7 +173,10 @@ RULES:
 </ORDERS_JSON>
 
 If no trades:
-{ "orders": [] }
+
+</ORDERS_JSON>
+{{ "orders": [] }}
+<ORDERS_JSON>
 """
 
 
@@ -261,13 +266,16 @@ STRICT RULE:
 # MAIN FUNCTION
 # -------------------------------------------------------------------
 
-def create_starting_prompt(libb: LIBBmodel):
-   today = libb.run_date
+def create_starting_prompt():
+
+   # TODO: REPLACE WITH REAL DATE
+
+   today = pd.Timestamp("2026-05-18")
 
    macro_news = get_macro_news()
 
    ipo_universe = get_ipo_universe(max_results=15)
-   ipo_universe_eligibility = build_eligibility_series_from_universe(ipo_universe)
+   ipo_universe_eligibility = build_eligibility_series(ipo_universe)
    ipo_universe_string = format_universe_for_prompt(ipo_universe)
 
    prompt = (
